@@ -1,6 +1,8 @@
 import os,json,glob,struct,sys,re
 root=os.environ.get('ASSET_OUTPUT','generated')
+from design_similarity import signature,similarity
 errors=[]
+designs=[]
 seen={}
 def primary(p):return bool(re.fullmatch(r'building_\d+',os.path.splitext(os.path.basename(p))[0]))
 for path in sorted(filter(primary,glob.glob(root+'/*.glb'))):
@@ -14,6 +16,13 @@ for path in sorted(filter(primary,glob.glob(root+'/*.glb'))):
  if not os.path.exists(meta_path):errors.append(name+': missing metadata');continue
  meta=json.load(open(meta_path))
  if meta.get('triangles',10**9)>12000:errors.append(name+': triangle budget exceeded')
+ plan=meta.get('architecture_plan')
+ if plan and all(k in plan for k in ('width','depth','height')):
+  sig=signature(plan)
+  nearest=sorted(((similarity(sig,s),n) for n,s in designs),reverse=True)[:3]
+  meta['design_similarity']=[{'id':n,'score':round(score,4)} for score,n in nearest]
+  meta['design_review_required']=any(score>=.95 for score,n in nearest)
+  designs.append((name,sig))
  fingerprint=meta.get('geometry_qa',{}).get('geometry_hash')
  if fingerprint:
   if fingerprint in seen:errors.append(name+': duplicate geometry '+seen[fingerprint])
