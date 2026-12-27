@@ -1,4 +1,5 @@
-import bpy,glob,os
+import bpy,glob,os,sys
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from generate import preview,OUT
 for path in sorted(glob.glob(os.path.join(OUT,'building_*.glb'))):
  name=os.path.splitext(os.path.basename(path))[0]
