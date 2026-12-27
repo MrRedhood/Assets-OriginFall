@@ -44,8 +44,8 @@ def preview(asset):
  scene.render.resolution_x=768;scene.render.resolution_y=768;scene.render.resolution_percentage=100
  scene.render.image_settings.file_format='PNG';scene.render.film_transparent=True
  scene.render.image_settings.color_mode='RGBA'
- scene.view_settings.view_transform='Standard'
- scene.view_settings.look='Medium High Contrast'
+ scene.view_settings.view_transform='AgX'
+ scene.view_settings.look='None'
  meshes=[o for o in scene.objects if o.type=='MESH']
  points=[o.matrix_world @ Vector(v) for o in meshes for v in o.bound_box]
  center=sum(points,Vector())/len(points)
@@ -57,6 +57,11 @@ def preview(asset):
  scene.camera=camera
  bpy.ops.object.light_add(type='AREA',location=center+Vector((-3,-4,9)))
  light=bpy.context.object;light.data.energy=1300;light.data.shape='DISK';light.data.size=8
+ light.rotation_euler=(center-light.location).to_track_quat('-Z','Y').to_euler()
+ for offset,energy,size in [((5,-2,5),650,6),((0,6,7),850,5)]:
+  bpy.ops.object.light_add(type='AREA',location=center+Vector(offset))
+  fill=bpy.context.object;fill.data.energy=energy;fill.data.size=size
+  fill.rotation_euler=(center-fill.location).to_track_quat('-Z','Y').to_euler()
  scene.render.filepath=os.path.abspath(os.path.join(OUT,asset+'.png'))
  bpy.ops.render.render(write_still=True)
  assert os.path.getsize(scene.render.filepath)>1000,'Missing PNG preview'
