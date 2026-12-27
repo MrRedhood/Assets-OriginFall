@@ -70,9 +70,9 @@ def preview(asset):
  bpy.ops.render.render(write_still=True)
  assert os.path.getsize(scene.render.filepath)>1000,'Missing PNG preview'
 
-def make(index):
+def make(index,attempt=0):
  bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
- rng=random.Random(91000+index)
+ rng=random.Random(91000+index+attempt*100003)
  design=plan(index,os.environ.get('BUILDING_TYPE'),os.environ.get('BUILDING_CLIMATE'),os.environ.get('BUILDING_FUNCTION'),os.environ.get('BUILDING_ERA'))
  archetype=design['archetype']
  if design['era'] in ('modern','future'):
@@ -233,7 +233,7 @@ def make(index):
  assert 'FINISHED' in result and os.path.getsize(path)>1000,'GLB export failed'
  tris=sum(len(p.vertices)-2 for o in bpy.context.selected_objects for p in o.data.polygons)
  with open(os.path.join(OUT,asset+'.json'),'w') as f:
-  json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':archetype,'quality_tier':'high_detail_mobile','variation_seed':91000+index,'architecture_plan':design,'geometry_qa':qa,'reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
+  json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':archetype,'quality_tier':'high_detail_mobile','variation_seed':91000+index+attempt*100003,'architecture_plan':design,'geometry_qa':qa,'reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
  preview(asset)
  try:
   visual=evaluate(os.path.join(OUT,asset+'.png'))
@@ -251,4 +251,20 @@ def make(index):
  print('GENERATED',asset,tris,os.path.getsize(path))
 
 if __name__=='__main__':
- for i in range(START,START+COUNT):make(i)
+ import traceback,tempfile,shutil
+ destination=OUT
+ failures=[]
+ for i in range(START,START+COUNT):
+  for attempt in range(3):
+   try:
+    with tempfile.TemporaryDirectory(prefix='asset-stage-') as stage:
+     OUT=stage
+     make(i,attempt)
+     for name in os.listdir(stage):
+      shutil.move(os.path.join(stage,name),os.path.join(destination,name))
+    break
+   except Exception:
+    traceback.print_exc()
+    if attempt==2:failures.append(i)
+   finally:OUT=destination
+ if failures:raise RuntimeError('Rejected assets: '+str(failures))
