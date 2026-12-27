@@ -1,5 +1,8 @@
 import bpy, math, os, json, random
 from mathutils import Vector
+import sys
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from architecture import plan
 OUT=os.environ.get("ASSET_OUTPUT","generated")
 START=int(os.environ.get("ASSET_START","0"))
 COUNT=int(os.environ.get("ASSET_COUNT","5"))
@@ -61,8 +64,8 @@ def preview(asset):
 def make(index):
  bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
  rng=random.Random(91000+index)
- archetypes=('timber_cottage','stone_farmhouse','merchant_house','alpine_chalet','rustic_workshop','village_inn','coastal_cottage','forest_lodge')
- archetype=archetypes[index%len(archetypes)]
+ design=plan(index,os.environ.get('BUILDING_TYPE'),os.environ.get('BUILDING_CLIMATE'),os.environ.get('BUILDING_FUNCTION'))
+ archetype=design['archetype']
  palette={
   'timber_cottage':((.69,.62,.49),(.24,.43,.44)),
   'stone_farmhouse':((.54,.52,.45),(.38,.39,.43)),
@@ -85,11 +88,11 @@ def make(index):
  flower=material('terracotta flowers',(.78,.36,.30))
  earth=material('grass platform',(.49,.60,.32))
  ground_edge=material('platform earth edge',(.32,.25,.19))
- w,d,h=4.6+rng.uniform(-.35,.5),5.4+rng.uniform(-.4,.65),3.25+rng.uniform(-.15,.55)
+ w,d,h=design['width'],design['depth'],design['height']
  cube('earth platform',(0,0,-.32),(7.3,8.0,.32),ground_edge)
  cube('grassy platform',(0,0,-.13),(7.3,8.0,.12),earth)
  cube('stone foundation',(0,0,.26),(w+.16,d+.16,.55),stone)
- cube('plaster house',(0,0,1.92),(w,d,h-.55),plaster)
+ cube('plaster house',(0,0,(h+.55)/2),(w,d,h-.55),plaster)
  for x in (-w/2,w/2):
   for y in (-d/2,d/2):
    cube('corner timber',(x,y,1.85),(.17,.19,3.0),timber)
@@ -101,7 +104,7 @@ def make(index):
  for y in (-1.7,1.7):
   cube('side vertical timber',(w/2+.11,y,1.83),(.17,.14,2.3),timber)
  # pitched gable roof, ridge runs along Y
- rise=(2.65 if archetype in ('alpine_chalet','forest_lodge') else 1.65 if archetype=='coastal_cottage' else 2.05);half=w/2+.55;angle=math.atan2(rise,half)
+ rise=design['rise'];half=w/2+.55;angle=math.atan2(rise,half)
  slope=math.hypot(half,rise)
  # Close the triangular gable ends with a solid prism beneath the roof.
  verts=[(-w/2,-d/2,h),(w/2,-d/2,h),(0,-d/2,h+rise),(-w/2,d/2,h),(w/2,d/2,h),(0,d/2,h+rise)]
@@ -217,7 +220,7 @@ def make(index):
  assert 'FINISHED' in result and os.path.getsize(path)>1000,'GLB export failed'
  tris=sum(len(p.vertices)-2 for o in bpy.context.selected_objects for p in o.data.polygons)
  with open(os.path.join(OUT,asset+'.json'),'w') as f:
-  json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':archetype,'quality_tier':'high_detail_mobile','variation_seed':91000+index,'reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
+  json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':archetype,'quality_tier':'high_detail_mobile','variation_seed':91000+index,'architecture_plan':design,'reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
  preview(asset)
  print('GENERATED',asset,tris,os.path.getsize(path))
 
