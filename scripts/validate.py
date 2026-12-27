@@ -1,7 +1,9 @@
-import os,json,glob,struct,sys
+import os,json,glob,struct,sys,re
 root=os.environ.get('ASSET_OUTPUT','generated')
 errors=[]
-for path in sorted(glob.glob(root+'/*.glb')):
+seen={}
+def primary(p):return bool(re.fullmatch(r'building_\d+',os.path.splitext(os.path.basename(p))[0]))
+for path in sorted(filter(primary,glob.glob(root+'/*.glb'))):
  name=os.path.splitext(os.path.basename(path))[0]
  data=open(path,'rb').read()
  meta_path=os.path.join(root,name+'.json')
@@ -12,6 +14,15 @@ for path in sorted(glob.glob(root+'/*.glb')):
  if not os.path.exists(meta_path):errors.append(name+': missing metadata');continue
  meta=json.load(open(meta_path))
  if meta.get('triangles',10**9)>12000:errors.append(name+': triangle budget exceeded')
+ fingerprint=meta.get('geometry_qa',{}).get('geometry_hash')
+ if fingerprint:
+  if fingerprint in seen:errors.append(name+': duplicate geometry '+seen[fingerprint])
+  seen[fingerprint]=name
+  for tier in ('R0','R1','R2'):
+   lod=os.path.join(root,name+'_'+tier+'.glb')
+   if not os.path.isfile(lod):errors.append(name+': missing '+tier);continue
+   raw=open(lod,'rb').read()
+   if len(raw)<20 or raw[:4]!=b'glTF' or struct.unpack_from('<II',raw,4)!=(2,len(raw)):errors.append(name+': invalid '+tier)
  if not any(e.startswith(name+':') for e in errors):
   meta['status']='validated'
   with open(meta_path,'w') as f:json.dump(meta,f,indent=2)
