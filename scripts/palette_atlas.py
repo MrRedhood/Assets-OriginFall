@@ -70,6 +70,9 @@ def atlas(obj,model):
     uv = mesh.uv_layers.new(name='AtlasUV')
     new_indices = []
     lamps = []
+    # The eaves, annexes and porch roofs can use the same tile color but
+    # have independent local dimensions. Only the main slopes use this UV frame.
+    roles = [part.role for part in model.parts for _ in part.faces]
     for face in mesh.polygons:
         idx = face.material_index
         name = names[idx]
@@ -78,7 +81,7 @@ def atlas(obj,model):
         new_indices.append(1+lamps.index(idx) if idx in lamps else 0)
         for corner in face.loop_indices:
             x,y,z = mesh.vertices[mesh.loops[corner].vertex_index].co/model.design['scale']
-            if tiled and name=='tile1' and face.normal.z>.45 and abs(face.normal.x)>.15:
+            if tiled and roles[face.index]=='slope' and face.normal.z>.45:
                 half = model.w/2+(.66 if model.kind=='alpine_chalet' else .395)
                 u = .5+y/(model.d+.72)
                 v = 1-(abs(x)-.07*abs(face.normal.x))/half
