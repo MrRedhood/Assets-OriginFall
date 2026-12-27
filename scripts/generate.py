@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from architecture import plan
 from advanced_architecture import build
-from quality import inspect
+from quality import inspect, export_lods
 OUT=os.environ.get("ASSET_OUTPUT","generated")
 START=int(os.environ.get("ASSET_START","0"))
 COUNT=int(os.environ.get("ASSET_COUNT","5"))
@@ -233,6 +233,7 @@ def make(index):
  with open(os.path.join(OUT,asset+'.json'),'w') as f:
   json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':archetype,'quality_tier':'high_detail_mobile','variation_seed':91000+index,'architecture_plan':design,'geometry_qa':qa,'reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
  preview(asset)
+ export_lods([o for o in bpy.context.scene.objects if o.type=='MESH'],os.path.join(OUT,asset))
  print('GENERATED',asset,tris,os.path.getsize(path))
 
 if __name__=='__main__':
