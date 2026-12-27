@@ -51,7 +51,14 @@ jobs:
           xvfb-run -a blender --background --factory-startup --python scripts/generate.py
           test "$(find generated -maxdepth 1 -name '*.glb' | wc -l)" -ge "$ASSET_COUNT"
       - name: Render previews for existing assets
-        run: xvfb-run -a blender --background --factory-startup --python scripts/backfill_previews.py
+        run: |
+          xvfb-run -a blender --background --factory-startup --python scripts/backfill_previews.py
+          python3 - <<'PY'
+          import glob,os,sys
+          missing=[p for p in glob.glob('generated/building_*.glb') if not os.path.isfile(os.path.splitext(p)[0]+'.png')]
+          if missing:
+              sys.exit('Missing PNG previews: '+', '.join(missing))
+          PY
       - name: Validate generated assets
         run: python3 scripts/validate.py
       - name: Commit generated assets
