@@ -199,10 +199,10 @@ def make(index):
    yy=-(d+.55)/2+(row+.5)*(d+.55)/12
    for col in range(0,14,2):
     t=(col+.5)/14
-    icosphere('roof nail',(sign*(half*(1-t)),yy,h+rise*t+.145),.023,timber,0)
+    icosphere('roof nail',(sign*(half*(1-t)),yy,h+rise*t+.145),.023,timber,1)
  for j in range(24):
   x=rng.uniform(-1.65,.25);y=-d/2-.65-rng.random()*.8
-  icosphere('path pebble',(x,y,-.005),rng.uniform(.035,.09),stone,0)
+  icosphere('path pebble',(x,y,-.005),rng.uniform(.035,.09),stone,1)
  asset=f'building_{index:05d}'
  bpy.ops.object.select_all(action='DESELECT')
  for o in bpy.context.scene.objects:
