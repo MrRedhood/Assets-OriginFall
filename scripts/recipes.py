@@ -13,10 +13,17 @@ def apply_recipe(card,recipe):
     parts=recipe['parts']
     if not isinstance(parts,list) or not 1<=len(parts)<=1500:
         raise ValueError('Expected 1..1500 parts')
+    if not any(isinstance(p,dict) and p.get('level')==0 for p in parts):
+        raise ValueError('Recipe requires a base silhouette at level 0')
     for part in parts:
+        if not isinstance(part,dict):
+            raise ValueError('Part must be an object')
         kind=part['shape']
+        color=part['color']
+        if not isinstance(color,str) or not color.strip():
+            raise ValueError('Invalid material name')
         v=part['values']
-        if not part.get('role') or len(v)!=SHAPES[kind] or not all(
+        if not isinstance(part.get('role'),str) or not part['role'].strip() or not isinstance(v,list) or len(v)!=SHAPES[kind] or not all(
                 type(x) in (float,int) and isfinite(x) and abs(x)<=500 for x in v):
             raise ValueError('Invalid part')
         if part['level'] not in (0,1,2,3):
