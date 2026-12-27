@@ -46,6 +46,8 @@ jobs:
         run: |
           blender --background --factory-startup --python scripts/generate.py
           test "$(find generated -maxdepth 1 -name '*.glb' | wc -l)" -ge "$ASSET_COUNT"
+      - name: Render previews for existing assets
+        run: blender --background --factory-startup --python scripts/backfill_previews.py
       - name: Validate generated assets
         run: python3 scripts/validate.py
       - name: Commit generated assets
@@ -64,7 +66,7 @@ jobs:
           fi
           git clone "https://x-access-token:${DESTINATION_TOKEN}@github.com/MrRedhood/OriginFall.git" destination
           mkdir -p destination/assets/generated/buildings
-          cp generated/building_*.glb generated/building_*.json destination/assets/generated/buildings/
+          cp generated/building_*.glb generated/building_*.json generated/building_*.png destination/assets/generated/buildings/
           cd destination
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
