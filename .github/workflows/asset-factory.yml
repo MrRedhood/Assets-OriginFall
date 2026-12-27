@@ -1,0 +1,69 @@
+name: Autonomous Blender Asset Factory
+on:
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: Assets per run (1-20)
+        required: false
+        default: '5'
+        type: string
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: asset-factory-main
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --background --factory-startup --python-expr "import bpy; print('Blender:',bpy.app.version_string)"
+      - name: Determine next batch
+        id: batch
+        env:
+          REQUESTED: ${{ github.event.inputs.batch_size || '5' }}
+        run: |
+          python3 - <<'PY'
+          import glob,os
+          files=glob.glob('generated/building_*.json')
+          nums=[int(os.path.basename(f)[9:14]) for f in files]
+          start=max(nums,default=-1)+1
+          count=min(20,max(1,int(os.environ['REQUESTED'])))
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write(f'ASSET_START={start}\nASSET_COUNT={count}\nASSET_OUTPUT=generated\n')
+          PY
+      - name: Generate GLB assets
+        run: blender --background --factory-startup --python scripts/generate.py
+      - name: Validate generated assets
+        run: python3 scripts/validate.py
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add generated/
+          git diff --cached --quiet || (git commit -m "assets: generate validated Blender batch" && git push origin HEAD:main)
+      - name: Transfer to OriginFall (when authorized)
+        env:
+          DESTINATION_TOKEN: ${{ secrets.ORIGINFALL_TRANSFER_TOKEN }}
+        run: |
+          if [ -z "$DESTINATION_TOKEN" ]; then
+            echo "No ORIGINFALL_TRANSFER_TOKEN configured; generated assets remain safely in this repository."
+            exit 0
+          fi
+          git clone "https://x-access-token:${DESTINATION_TOKEN}@github.com/MrRedhood/OriginFall.git" destination
+          mkdir -p destination/assets/generated/buildings
+          cp generated/building_*.glb generated/building_*.json destination/assets/generated/buildings/
+          cd destination
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/generated/buildings/
+          git diff --cached --quiet || (git commit -m "assets: sync validated procedural buildings" && git push origin HEAD:main)
