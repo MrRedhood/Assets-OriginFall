@@ -25,7 +25,8 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
+          blender --background --factory-startup --python-expr "import numpy; print('NumPy:',numpy.__version__)"
           blender --background --factory-startup --python-expr "import bpy; print('Blender:',bpy.app.version_string)"
       - name: Determine next batch
         id: batch
@@ -42,7 +43,9 @@ jobs:
               f.write(f'ASSET_START={start}\nASSET_COUNT={count}\nASSET_OUTPUT=generated\n')
           PY
       - name: Generate GLB assets
-        run: blender --background --factory-startup --python scripts/generate.py
+        run: |
+          blender --background --factory-startup --python scripts/generate.py
+          test "$(find generated -maxdepth 1 -name '*.glb' | wc -l)" -ge "$ASSET_COUNT"
       - name: Validate generated assets
         run: python3 scripts/validate.py
       - name: Commit generated assets
