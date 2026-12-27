@@ -103,15 +103,19 @@ def make(index):
  # pitched gable roof, ridge runs along Y
  rise=(2.65 if archetype in ('alpine_chalet','forest_lodge') else 1.65 if archetype=='coastal_cottage' else 2.05);half=w/2+.55;angle=math.atan2(rise,half)
  slope=math.hypot(half,rise)
+ # Close the triangular gable ends with a solid prism beneath the roof.
+ verts=[(-w/2,-d/2,h),(w/2,-d/2,h),(0,-d/2,h+rise),(-w/2,d/2,h),(w/2,d/2,h),(0,d/2,h+rise)]
+ mesh=bpy.data.meshes.new('gable mesh');mesh.from_pydata(verts,[],[(0,1,2),(5,4,3),(0,3,4,1),(1,4,5,2),(2,5,3,0)]);mesh.update()
+ gable=bpy.data.objects.new('solid plaster gable',mesh);bpy.context.collection.objects.link(gable);mesh.materials.append(plaster)
  for sign in (-1,1):
-  cube('roof structural slope',(sign*half/2,0,h+rise/2),(.16,d+.9,slope+.25),timber,sign*angle)
+  cube('roof structural slope',(sign*half/2,0,h+rise/2),(slope,d+.9,.16),timber,sign*angle)
   for row in range(12):
-   yy=-(d+.55)/2+(row+.5)*(d+.55)/12
+   yy=-(d+.7)/2+(row+.5)*(d+.7)/12
    for col in range(14):
     t=(col+.5)/14
     xx=sign*(half*(1-t))
-    zz=h+rise*t+.09
-    cube('individual roof tile',(xx,yy,zz),(.10,(d+.7)/12+.018,slope/14+.07),roof[rng.randrange(len(roof))],sign*angle)
+    zz=h+rise*t+.14
+    cube('individual roof tile',(xx,yy,zz),(slope/14-.012,(d+.7)/12-.012,.075),roof[rng.randrange(len(roof))],sign*angle)
  beam('roof ridge',(-.02,-d/2-.52,h+rise+.10),(-.02,d/2+.52,h+rise+.10),.17,timber_light)
  for sign in (-1,1):
   beam('gable fascia',(sign*half,-d/2-.47,h),(0,-d/2-.47,h+rise),.18,timber_light)
@@ -199,7 +203,7 @@ def make(index):
    yy=-(d+.55)/2+(row+.5)*(d+.55)/12
    for col in range(0,14,2):
     t=(col+.5)/14
-    icosphere('roof nail',(sign*(half*(1-t)),yy,h+rise*t+.145),.023,timber,1)
+    icosphere('roof nail',(sign*(half*(1-t)),yy,h+rise*t+.19),.023,timber,1)
  for j in range(24):
   x=rng.uniform(-1.65,.25);y=-d/2-.65-rng.random()*.8
   icosphere('path pebble',(x,y,-.005),rng.uniform(.035,.09),stone,1)
