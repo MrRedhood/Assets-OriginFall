@@ -1,5 +1,6 @@
 """Geometry checks and deterministic runtime simplification for Blender assets."""
 import bpy, math, hashlib
+from palette_atlas import atlas
 def inspect(objects):
  count=0; digest=hashlib.sha256()
  for o in sorted(objects,key=lambda o:o.name):
@@ -50,6 +51,7 @@ def export_lods(objects,path):
    bpy.ops.object.join()
    merged=bpy.context.object
    copies=[merged]
+   if tier in ('R1','R2'):atlas(merged)
    consolidate_materials(merged)
    inspect(copies)
    bpy.ops.object.select_all(action='DESELECT')
