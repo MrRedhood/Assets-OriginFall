@@ -6,7 +6,7 @@ for path in sorted(glob.glob(root+'/*.glb')):
  data=open(path,'rb').read()
  meta_path=os.path.join(root,name+'.json')
  png_path=os.path.join(root,name+'.png')
- if not os.path.isfile(png_path) or open(png_path,'rb').read(8)!=b'\x89PNG\r\n\x1a\n':errors.append(name+': missing or invalid PNG preview')
+ if not os.path.isfile(png_path) or open(png_path,'rb').read(8)!=bytes.fromhex('89504e470d0a1a0a'):errors.append(name+': missing or invalid PNG preview')
  if len(data)<20 or data[:4]!=b'glTF' or struct.unpack_from('<I',data,4)[0]!=2 or struct.unpack_from('<I',data,8)[0]!=len(data):errors.append(name+': invalid GLB')
  if len(data)>2_000_000:errors.append(name+': exceeds 2 MB budget')
  if not os.path.exists(meta_path):errors.append(name+': missing metadata');continue
