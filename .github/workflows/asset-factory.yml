@@ -122,3 +122,17 @@ jobs:
         run: |
           echo "### Review this batch" >> "$GITHUB_STEP_SUMMARY"
           echo "[Download PNG previews](${{ steps.previews.outputs.artifact-url }}) · [Download models and reports](${{ steps.models.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+  catalog-smoke:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
+          blender --background --factory-startup --python-exit-code 1 --python tests/catalog_smoke.py

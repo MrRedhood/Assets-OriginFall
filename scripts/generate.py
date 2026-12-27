@@ -28,9 +28,14 @@ def request(index,attempt):
                 scale=os.getenv('BUILDING_SCALE') or '1')
 
 
-def make(index,attempt,stage,history):
+def make(index,attempt,stage,history,card=None):
     name = f'building_{index:05d}'
-    design = request(index,attempt)
+    if card:
+        import catalog
+        name = card['id']
+        design = catalog.design(card,attempt)
+    else:
+        design = request(index,attempt)
     views = {}
     reports = {}
     checks = {}
@@ -39,13 +44,23 @@ def make(index,attempt,stage,history):
     if not 256<=resolution<=4096 or not 1<=samples<=512:
         raise ValueError('Invalid preview settings')
     # Sample cheaper tiers and reject near-identical designs before rendering.
-    sig = signature(design)
+    sig = None if card else signature(design)
     nearest = max((similarity(sig,x) for x in history),default=0.)
     if nearest>.978:
         raise ValueError('Too similar to an earlier design in this batch')
     for lod,tier in enumerate(('R2','R1','R0','master')):
-        model = assemble(design,lod)
-        checks[tier] = audit(model)
+        if design['era']=='catalog':
+            import kits
+            from collections import Counter
+            if design['archetype']=='recipe':
+                import recipes
+                model = recipes.build(design,lod,card['recipe'])
+            else:
+                model = kits.build(design,lod)
+            checks[tier] = dict(part_counts=dict(Counter(p.role for p in model.parts)))
+        else:
+            model = assemble(design,lod)
+            checks[tier] = audit(model)
         objects = create(model)
         suffix = '' if tier=='master' else '_'+tier
         path = stage/(name+suffix+'.glb')
@@ -74,6 +89,8 @@ def make(index,attempt,stage,history):
                 geometry_qa=reports['master'],triangles=counts[0],exports=reports,
                 structural_qa=checks,visual_qa=views,preview=name+'.png',
                 nearest_design_score=nearest,blender=bpy.app.version_string)
+    if card:
+        data.update(type='catalog_draft',source_card=card,nearest_design_score=None)
     (stage/(name+'.json')).write_text(json.dumps(data,indent=2)+'\n')
     return sig
 

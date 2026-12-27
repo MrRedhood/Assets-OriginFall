@@ -25,8 +25,8 @@ def png(path):
 
 
 def validate(root,expected=None):
-    ids = {f.stem for f in root.glob('building_*.json')}
-    bases = {f.stem for f in root.glob('building_*.glb') if re.fullmatch(r'building_\d+',f.stem)}
+    ids = {f.stem for f in root.glob('*.json')}
+    bases = {f.stem for f in root.glob('*.glb') if re.fullmatch(r'building_\d+|[A-Z]{3}-\d{6}',f.stem)}
     check(ids and ids==bases,'Missing master or metadata')
     if expected is not None:
         check(len(ids)==int(expected),'Incomplete batch')

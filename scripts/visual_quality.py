@@ -10,7 +10,10 @@ def evaluate(path):
   a=pixels.reshape(h,w,4)
   mask=a[:,:,3]>.5
   coverage=float(mask.mean())
-  if not .08<coverage<.85:raise ValueError('Invalid subject framing')
+  # Slender aircraft and edge-on transport surfaces can occupy very few
+  # pixels despite filling the view. Check projected span as well as area.
+  span=max(mask.any(axis=0).mean(),mask.any(axis=1).mean())
+  if not .008<coverage<.85 or span<.55:raise ValueError('Invalid subject framing')
   if mask[0,:].any() or mask[-1,:].any() or mask[:,0].any() or mask[:,-1].any():raise ValueError('Clipped preview')
   lum=a[:,:,:3][mask]@np.array([.2126,.7152,.0722])
   mean=float(lum.mean());contrast=float(lum.std())

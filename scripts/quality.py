@@ -67,6 +67,15 @@ def create(model):
         elif model.lod<3:
             atlas(obj,model)
     bpy.context.view_layer.update()
+    if model.lod==3 and model.design['era']=='catalog':
+        # A bevel can shorten a sloped leg. Reground the evaluated mesh.
+        from mathutils import Matrix
+        graph = bpy.context.evaluated_depsgraph_get()
+        floor = min(v.co.z for obj in objects for v in obj.evaluated_get(graph).data.vertices)
+        if abs(floor) > 1e-6:
+            for obj in objects:
+                obj.data.transform(Matrix.Translation((0,0,-floor)))
+            bpy.context.view_layer.update()
     return objects
 
 

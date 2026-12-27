@@ -1,0 +1,71 @@
+name: Private catalog drafts
+on:
+  workflow_call:
+    inputs:
+      factory_sha:
+        type: string
+        required: true
+      profile_ids:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.event.repository.private == true && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check request
+        env:
+          REVISION: ${{ inputs.factory_sha }}
+          SELECTION: ${{ inputs.profile_ids }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          ids=os.environ['SELECTION'].split()
+          if not re.fullmatch('[a-f0-9]{40}',os.environ['REVISION']):
+              raise SystemExit('Pin the factory to a reviewed commit')
+          if not 1<=len(ids)<=20 or any(not re.fullmatch('[A-Z]{3}-[0-9]{6}',i) for i in ids):
+              raise SystemExit('Expected 1 to 20 profile IDs')
+          PY
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+          sparse-checkout: |
+            docs
+            asset_recipes
+      - uses: actions/checkout@v4
+        with:
+          repository: MrRedhood/Assets-OriginFall
+          ref: ${{ inputs.factory_sha }}
+          path: factory
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Render selected drafts
+        env:
+          SELECTION: ${{ inputs.profile_ids }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
+          python3 - <<'PY'
+          import os,subprocess
+          subprocess.run(['blender','--background','--factory-startup','--python-exit-code','1',
+                          '--python','factory/scripts/catalog_batch.py','--','source','review',
+                          '--limit','20','--ids',*os.environ['SELECTION'].split()],check=True)
+          PY
+      - name: Check Godot imports
+        run: |
+          curl --fail --location --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -o /tmp/godot.zip -d /tmp/godot
+          mkdir -p smoke/generated
+          printf 'config_version=5\n' > smoke/project.godot
+          cp factory/scripts/godot_validate.gd smoke/
+          cp review/*/*.glb smoke/generated/
+          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --rendering-method gl_compatibility --path smoke --script godot_validate.gd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-review
+          path: review/
+          if-no-files-found: error
