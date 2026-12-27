@@ -6,6 +6,7 @@ from architecture import plan
 from advanced_architecture import build
 from quality import inspect, export_lods
 from visual_quality import evaluate
+from structural_quality import audit
 OUT=os.environ.get("ASSET_OUTPUT","generated")
 START=int(os.environ.get("ASSET_START","0"))
 COUNT=int(os.environ.get("ASSET_COUNT","5"))
@@ -229,6 +230,7 @@ def make(index,attempt=0):
   if o.type=='MESH':o.select_set(True)
  bpy.context.view_layer.objects.active=next(o for o in bpy.context.scene.objects if o.type=='MESH')
  qa=inspect(list(bpy.context.selected_objects))
+ qa['structural']=audit(list(bpy.context.selected_objects))
  path=os.path.join(OUT,asset+'.glb')
  result=bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',use_selection=True,export_apply=True,export_draco_mesh_compression_enable=False)
  assert 'FINISHED' in result and os.path.getsize(path)>1000,'GLB export failed'
