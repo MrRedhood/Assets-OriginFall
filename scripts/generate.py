@@ -61,11 +61,23 @@ def preview(asset):
 def make(index):
  bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
  rng=random.Random(91000+index)
- plaster=material('cream plaster',(.69,.62,.49))
+ archetypes=('timber_cottage','stone_farmhouse','merchant_house','alpine_chalet','rustic_workshop','village_inn','coastal_cottage','forest_lodge')
+ archetype=archetypes[index%len(archetypes)]
+ palette={
+  'timber_cottage':((.69,.62,.49),(.24,.43,.44)),
+  'stone_farmhouse':((.54,.52,.45),(.38,.39,.43)),
+  'merchant_house':((.76,.65,.48),(.55,.29,.21)),
+  'alpine_chalet':((.62,.48,.33),(.31,.36,.40)),
+  'rustic_workshop':((.57,.52,.42),(.46,.34,.25)),
+  'village_inn':((.73,.60,.44),(.24,.43,.40)),
+  'coastal_cottage':((.78,.76,.65),(.35,.53,.62)),
+  'forest_lodge':((.48,.40,.31),(.28,.38,.30))}
+ wall_color,roof_color=palette[archetype]
+ plaster=material('facade '+archetype,wall_color)
  timber=material('dark exposed timber',(.24,.13,.09))
  timber_light=material('warm timber',(.48,.25,.14))
  stone=material('foundation stone',(.44,.43,.39))
- roof=[material('blue teal roof tile '+str(i),c) for i,c in enumerate(((.24,.43,.44),(.30,.49,.49),(.35,.54,.52),(.27,.46,.48)))]
+ roof=[material('blue teal roof tile '+str(i),c) for i,c in enumerate(tuple(tuple(min(1,max(0,v+delta)) for v in roof_color) for delta in (-.07,0,.05,.11)))]
  brick=material('warm chimney brick',(.65,.32,.23))
  mortar=material('brick mortar',(.38,.25,.20))
  glass=material('warm illuminated glass',(.95,.68,.34),.35)
@@ -73,7 +85,7 @@ def make(index):
  flower=material('terracotta flowers',(.78,.36,.30))
  earth=material('grass platform',(.49,.60,.32))
  ground_edge=material('platform earth edge',(.32,.25,.19))
- w,d,h=4.6,5.4,3.25
+ w,d,h=4.6+rng.uniform(-.35,.5),5.4+rng.uniform(-.4,.65),3.25+rng.uniform(-.15,.55)
  cube('earth platform',(0,0,-.32),(7.3,8.0,.32),ground_edge)
  cube('grassy platform',(0,0,-.13),(7.3,8.0,.12),earth)
  cube('stone foundation',(0,0,.26),(w+.16,d+.16,.55),stone)
@@ -89,17 +101,17 @@ def make(index):
  for y in (-1.7,1.7):
   cube('side vertical timber',(w/2+.11,y,1.83),(.17,.14,2.3),timber)
  # pitched gable roof, ridge runs along Y
- rise=2.05;half=w/2+.55;angle=math.atan2(rise,half)
+ rise=(2.65 if archetype in ('alpine_chalet','forest_lodge') else 1.65 if archetype=='coastal_cottage' else 2.05);half=w/2+.55;angle=math.atan2(rise,half)
  slope=math.hypot(half,rise)
  for sign in (-1,1):
   cube('roof structural slope',(sign*half/2,0,h+rise/2),(.16,d+.9,slope+.25),timber,sign*angle)
-  for row in range(7):
-   yy=-(d+.55)/2+(row+.5)*(d+.55)/7
-   for col in range(9):
-    t=(col+.5)/9
+  for row in range(12):
+   yy=-(d+.55)/2+(row+.5)*(d+.55)/12
+   for col in range(14):
+    t=(col+.5)/14
     xx=sign*(half*(1-t))
     zz=h+rise*t+.09
-    cube('individual roof tile',(xx,yy,zz),(.10,(d+.7)/7+.018,slope/9+.07),roof[rng.randrange(len(roof))],sign*angle)
+    cube('individual roof tile',(xx,yy,zz),(.10,(d+.7)/12+.018,slope/14+.07),roof[rng.randrange(len(roof))],sign*angle)
  beam('roof ridge',(-.02,-d/2-.52,h+rise+.10),(-.02,d/2+.52,h+rise+.10),.17,timber_light)
  for sign in (-1,1):
   beam('gable fascia',(sign*half,-d/2-.47,h),(0,-d/2-.47,h+rise),.18,timber_light)
@@ -132,7 +144,37 @@ def make(index):
   for j in range(4):
    icosphere('side flower foliage',(x+.30,y-.4+j*.27,z-.60),.13,leaf[j%3])
  window_front(1.0,1.95)
+ if archetype in ('merchant_house','village_inn'):
+  window_front(1.0,3.00)
  for y in (-1.35,1.25):window_side(y,1.96)
+ # architectural ornaments and distinct functional details
+ for x in (-w*.38,w*.38):
+  beam('gable exposed braces',(x,-d/2-.20,h-.3),(0,-d/2-.20,h+rise-.35),.09,timber)
+ for j in range(8):
+  yy=-d/2+.3+j*(d-.6)/7
+  cube('roof ridge crest',(0,yy,h+rise+.19),(.19,.24,.16),timber_light)
+ if archetype in ('merchant_house','village_inn'):
+  cube('hanging shop sign bracket',(-1.85,-d/2-.37,2.75),(.08,.62,.08),timber)
+  cube('hanging shop sign',(-1.85,-d/2-.73,2.34),(.65,.12,.52),timber_light)
+  for j in range(3):
+   cube('decorative sign inset',(-2.04+j*.18,-d/2-.81,2.34),(.10,.035,.26),brick)
+ if archetype in ('alpine_chalet','forest_lodge'):
+  for j in range(6):
+   cube('balcony railing',(w/2+.35,-1.5+j*.58,2.1),(.08,.07,.65),timber)
+  cube('balcony deck',(w/2+.42,0,1.83),(.78,d-.6,.15),timber_light)
+  cube('balcony handrail',(w/2+.72,0,2.45),(.10,d-.5,.10),timber)
+ if archetype=='rustic_workshop':
+  for j in range(4):
+   cube('stacked workshop timber',(w/2+.65,1.0+j*.22,.3),(.65,.14,.13),timber_light)
+  cube('workbench',(w/2+.72,-1.35,.85),(.7,1.0,.14),timber)
+ if archetype=='stone_farmhouse':
+  for j in range(18):
+   xx=-w/2+.25+(j%6)*(w-.5)/6
+   zz=.7+(j//6)*.8
+   cube('stone masonry relief',(xx,-d/2-.16,zz),(.42,.07,.11),stone)
+ if archetype=='coastal_cottage':
+  for j in range(7):
+   cube('painted facade siding',(0,-d/2-.14,.8+j*.35),(w-.3,.05,.045),timber_light)
  # brick chimney rising from roof, capped with stone
  cx,cy=.72,1.05
  cube('chimney shaft',(cx,cy,h+rise+.1),(.75,.76,2.0),brick)
@@ -143,14 +185,24 @@ def make(index):
  # stepping stones, shrubs and rocks; all low-poly meshes
  for j in range(4):
   cube('stone steps',(-.75,-d/2-.6-j*.29,.03),(1.55-j*.12,.35,.10),stone)
- for j in range(13):
+ for j in range(27):
   x=rng.uniform(-3.25,3.25);y=rng.uniform(-3.65,3.65)
   if abs(x)<2.6 and abs(y)<3.05:continue
   icosphere('low poly shrub',(x,y,.11),rng.uniform(.19,.37),leaf[j%3])
- for j in range(9):
+ for j in range(18):
   x=rng.uniform(-3.3,3.3);y=rng.uniform(-3.7,3.7)
   if abs(x)<2.6 and abs(y)<3.05:continue
   icosphere('small garden rock',(x,y,.07),rng.uniform(.08,.17),stone)
+ # handcrafted micro-detail: roof nails, lintels, path gravel and window accents
+ for sign in (-1,1):
+  for row in range(12):
+   yy=-(d+.55)/2+(row+.5)*(d+.55)/12
+   for col in range(0,14,2):
+    t=(col+.5)/14
+    icosphere('roof nail',(sign*(half*(1-t)),yy,h+rise*t+.145),.023,timber,0)
+ for j in range(24):
+  x=rng.uniform(-1.65,.25);y=-d/2-.65-rng.random()*.8
+  icosphere('path pebble',(x,y,-.005),rng.uniform(.035,.09),stone,0)
  asset=f'building_{index:05d}'
  bpy.ops.object.select_all(action='DESELECT')
  for o in bpy.context.scene.objects:
@@ -161,7 +213,7 @@ def make(index):
  assert 'FINISHED' in result and os.path.getsize(path)>1000,'GLB export failed'
  tris=sum(len(p.vertices)-2 for o in bpy.context.selected_objects for p in o.data.polygons)
  with open(os.path.join(OUT,asset+'.json'),'w') as f:
-  json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':'stylized medieval cottage','reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
+  json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':archetype,'quality_tier':'high_detail_mobile','variation_seed':91000+index,'reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
  preview(asset)
  print('GENERATED',asset,tris,os.path.getsize(path))
 
