@@ -1,0 +1,39 @@
+"""Geometry checks and deterministic runtime simplification for Blender assets."""
+import bpy, math, hashlib
+def inspect(objects):
+ count=0; digest=hashlib.sha256()
+ for o in sorted(objects,key=lambda o:o.name):
+  if o.type!='MESH':continue
+  m=o.data;m.calc_loop_triangles()
+  for v in m.vertices:
+   p=o.matrix_world@v.co
+   if not all(math.isfinite(x) for x in p):raise ValueError('Nonfinite geometry '+o.name)
+   digest.update(str(tuple(round(x,5) for x in p)).encode())
+  for t in m.loop_triangles:
+   if t.area<1e-10:raise ValueError('Degenerate triangle '+o.name)
+   count+=1
+ if not count:raise ValueError('Empty mesh')
+ return {'triangles':count,'geometry_hash':digest.hexdigest()}
+def export_lods(objects,path):
+ # Preserve master geometry; remove tiny decorative components in distant tiers.
+ for tier,ratio in [('R0',.65),('R1',.30),('R2',.12)]:
+  copies=[]
+  try:
+   bpy.ops.object.select_all(action='DESELECT')
+   for o in objects:
+    if o.type!='MESH':continue
+    if tier!='R0' and max(o.dimensions)<(.15 if tier=='R1' else .35):continue
+    n=o.copy();n.data=o.data.copy();bpy.context.collection.objects.link(n);copies.append(n)
+    if len(n.data.polygons)>40:
+     bpy.context.view_layer.objects.active=n
+     mod=n.modifiers.new('LOD reduction','DECIMATE');mod.ratio=ratio
+     bpy.ops.object.modifier_apply(modifier=mod.name)
+    n.select_set(True)
+   inspect(copies)
+   bpy.ops.object.select_all(action='DESELECT')
+   for n in copies:n.select_set(True)
+   bpy.context.view_layer.objects.active=copies[0]
+   result=bpy.ops.export_scene.gltf(filepath=path+'_'+tier+'.glb',export_format='GLB',use_selection=True)
+   if 'FINISHED' not in result:raise RuntimeError('LOD export failed')
+  finally:
+   for n in copies:bpy.data.objects.remove(n,do_unlink=True)
