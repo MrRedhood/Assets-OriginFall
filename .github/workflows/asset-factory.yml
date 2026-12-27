@@ -59,6 +59,15 @@ jobs:
           PY
       - name: Validate generated assets
         run: python3 scripts/validate.py
+      - name: Validate GLB scenes in Godot
+        run: |
+          curl --fail --location --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -o /tmp/godot.zip -d /tmp/godot
+          mkdir -p /tmp/asset-smoke
+          printf 'config_version=5\n[application]\nconfig/name="Asset Smoke Test"\n' > /tmp/asset-smoke/project.godot
+          cp scripts/godot_validate.gd /tmp/asset-smoke/
+          cp -r generated /tmp/asset-smoke/
+          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --path /tmp/asset-smoke --script godot_validate.gd
       - name: Commit experimental assets (not production approved)
         run: |
           git config user.name "github-actions[bot]"
