@@ -61,4 +61,5 @@ def make(index):
  with open(os.path.join(OUT,asset+'.json'),'w') as f:json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':'procedural prototype'},f,indent=2)
  preview(asset)
  print('GENERATED',asset,tris,os.path.getsize(path))
-for i in range(START,START+COUNT):make(i)
+if __name__=='__main__':
+ for i in range(START,START+COUNT):make(i)
