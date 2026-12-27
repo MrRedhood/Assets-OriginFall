@@ -139,12 +139,81 @@ def window(m, face, u, z, flowers):
                 m.tuft('petal','bloom' if j%3 else 'gold',x,y,z-.416,.082)
 
 
+def annex(m):
+    """Add function-specific massing even at long range."""
+    b,w,d,h,k = m.box,m.w,m.d,m.h,m.kind
+    if k=='stone_farmhouse':
+        # A grain silo stands beside the farmhouse on its own stone footing.
+        x,y = w/2+1.584,.134*d
+        n = [6,8,14,24][m.lod]
+        m.drum('silo','chalk',(x,y,h*.582),(.926,.926),h*1.164,n)
+        m.drum('silo cap','tile1',(x,y,h*1.164+.405),(1.023,1.023),.841,n,0,.112)
+        if m.lod:
+            for j in range(4):
+                m.drum('silo band','iron',(x,y,h*(.187+j*.291)),(.951,.951),.094,n,3)
+            b('service hatch','oak',(x,y-.926,1.024),(.834,.138,1.761),2)
+            if m.lod==3:
+                for z in (.486,1.542):
+                    b('hatch strap','iron',(x,y-1.011,z),(.856,.079,.095))
+                for i in range(4):
+                    b('hatch plank','honey',(x+(i-1.5)*.192,y-.996,1.026),
+                      (.18,.035,1.66))
+                b('hatch knob','gold',(x+.292,y-1.051,1.014),(.093,.086,.096))
+                for i in range(16):
+                    a = i*pi/8
+                    b('silo seam','stone',(x+.913*cos(a),y+.913*sin(a),h*.582),
+                      (.043,.043,h*1.164))
+    if k=='village_inn':
+        # A sheltered dining gallery extends along the street façade.
+        y = -d/2
+        b('gallery roof','tile1',(0,y-.833,2.842),(w+.377,1.918,.143),0,
+          ((1,0,0),(0,.96,.28),(0,-.28,.96)))
+        for sign in (-1,1):
+            b('gallery post','wood',(sign*(w/2-.256),y-1.619,1.306),(.178,.174,2.612))
+        if m.lod:
+            b('gallery beam','oak',(0,y-1.621,2.516),(w+.189,.176,.177),1)
+            for sign in (-1,1):
+                x = sign*(w/2-.256)
+                m.beam('gallery brace','wood',(x,y-1.621,1.858),
+                       (x-sign*.69,y-1.621,2.523),.135,2)
+            for x in (0,w*.377):
+                b('lantern','iron',(x,y-1.646,2.276),(.274,.23,.431),3)
+                b('lantern glass','light',(x,y-1.646,2.276),(.276,.254,.287),3)
+            if m.lod==3:
+                for i in range(16):
+                    x = (i-7.5)*w/16
+                    m.beam('gallery seam','tile0',(x,y-1.739,2.663),(x,y+.086,3.197),.066)
+    if k=='rustic_workshop':
+        # Stone kiln beside the lumber bench with a tapered brick chimney.
+        x,y = w/2+1.193,d*.264
+        b('kiln','stone',(x,y,1.014),(1.528,1.544,2.028))
+        m.drum('kiln hood','iron',(x,y,2.47),(1.055,1.055),.929,8,0,.46)
+        m.drum('kiln stack','brick',(x,y,3.81),(.431,.431),1.85,8,0,.782)
+        if m.lod:
+            b('kiln mouth','grout',(x+.753,y,.981),(.116,1.133,1.11),1)
+            b('embers','light',(x+.815,y,.619),(.083,.974,.267),2)
+            for i in range(4):
+                m.drum('kiln band','iron',(x,y,3.191+i*.486),(.449-i*.019,)*2,.096,8,3)
+    if k=='forest_lodge':
+        # Covered entry with a smaller cross section than the main gable.
+        x,y = -w*.203,-d/2-.749
+        m.prism('portico','oak',[(x-.982,2.539),(x+.982,2.539),(x,3.188)],y,1.683)
+        for sign in (-1,1):
+            b('log post','wood',(x+sign*.816,y-.624,1.283),(.166,.162,2.566))
+            b('portico roof','tile1',(x+sign*.53,y,2.913),(1.327,1.825,.126),0,
+              ((.83205,0,-sign*.55470),(0,1,0),(sign*.55470,0,.83205)))
+        if m.lod:
+            b('portico tie','wood',(x,y-.826,2.541),(2.178,.153,.152),1)
+            for j in range(9):
+                b('log course','oak',(0,d/2,.811+j*.287),(w,.1,.047),8)
+
+
 def special(m):
     b,w,d,h,k = m.box,m.w,m.d,m.h,m.kind
-    if k in ('merchant_house','village_inn'):
+    if k=='merchant_house':
         for i in range(7):
             x = .205*w+(i-3)*.26
-            b('canvas','brick' if (i%2 or k=='village_inn') else 'chalk',
+            b('canvas','brick' if i%2 else 'chalk',
               (x,-d/2-.514,2.61),(.259,1.059,.086),1,
               ((1,0,0),(0,.96,.28),(0,-.28,.96)))
             b('valance','brick' if i%2 else 'chalk',(x,-d/2-1,2.407),(.258,.072,.153),3)
@@ -165,11 +234,11 @@ def special(m):
         for i in range(15):
             b('baluster','wood',(x+.685,(i-7)*(d-.36)/14,.686),(.071,.067,.755),7)
     elif k=='rustic_workshop':
-        b('workbench','oak',(w/2+.515,0,.984),(.929,2.45,.16))
-        for y in (-1,1):
+        b('workbench','oak',(w/2+.515,-.762,.984),(.929,1.98,.16))
+        for y in (-1.564,.04):
             b('trestle','wood',(w/2+.515,y,.46),(.786,.17,.92))
         for i in range(4):
-            b('lumber','honey',(w/2+.31+i*.17,0,1.142),(.16,2.89,.16),4)
+            b('lumber','honey',(w/2+.31+i*.17,-.762,1.142),(.16,2.04,.16),4)
     elif k=='stone_farmhouse':
         for sign in (-1,1):
             for i in range(8):
@@ -191,6 +260,10 @@ def build(m):
     for i in range(5):
         m.colors['tile'+str(i)] = tuple(c*(.77+.125*i) for c in tile)
     rx,ry = w*.73+.96,d*.73+.98
+    if k in ('stone_farmhouse','rustic_workshop'):
+        rx += 1.067 if k=='stone_farmhouse' else .699
+    if k in ('village_inn','forest_lodge'):
+        ry += .804
     n = [8,16,24,48][m.lod]
     m.drum('garden','grass',(0,0,.096),(rx,ry),.192,n)
     if m.lod:
@@ -198,6 +271,7 @@ def build(m):
     b('foundation','stone',(0,0,.399),(w+.15,d+.15,.442))
     b('walls','wall',(0,0,(h+.606)/2),(w,d,h-.606))
     roof(m)
+    annex(m)
     x = -w*.203
     y = -d/2
     b('entrance','oak',(x,y-.119,1.448),(1.075,.257,2.066))
@@ -213,7 +287,8 @@ def build(m):
             b('tie','wood',(0,sign*(d/2+.046),z),(w+.15,.158,.153),1)
             b('tie','wood',(sign*(w/2+.046),0,z),(.158,d+.153,.153),1)
         b('strap','wood',(x,y-.309,1.451+sign*.711),(1.062,.076,.094),2)
-        window(m,'right',sign*d*.243,1.803,True)
+        if sign<0 or k not in ('stone_farmhouse','rustic_workshop'):
+            window(m,'right',sign*d*.243,1.803,True)
     b('lintel','wood',(x,y-.167,2.535),(1.346,.293,.161))
     b('knob','gold',(x+.358,y-.313,1.363),(.131,.146,.132),2)
     b('tread','stone',(x,y-1.013,.25),(1.716,.415,.137),2)
@@ -233,6 +308,8 @@ def build(m):
         for i in range(16):
             a = i*pi/8+.12
             px,py = (rx-.62)*cos(a),(ry-.62)*sin(a)
+            if (py<y and k in ('village_inn','forest_lodge')) or (px>w/2 and k=='stone_farmhouse'):
+                continue
             if (py < y and abs(px-x)<1.16) or (px>w/2 and k in (
                     'alpine_chalet','forest_lodge','rustic_workshop')):
                 continue

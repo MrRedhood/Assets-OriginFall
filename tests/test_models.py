@@ -47,6 +47,12 @@ class Buildings(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Blocked entrance'):
             audit(m)
 
+    def test_landmark_cannot_disappear_at_distance(self):
+        m = assemble(plan(0,'stone_farmhouse'),0)
+        m.parts = [p for p in m.parts if p.role!='silo cap']
+        with self.assertRaisesRegex(ValueError,'Missing landmark'):
+            audit(m)
+
     def test_invalid_requests(self):
         for request in (dict(scale=0),dict(scale=float('nan')),dict(shape='unknown'),
                         dict(era='modern',requested='village_inn'),dict(function='unknown')):

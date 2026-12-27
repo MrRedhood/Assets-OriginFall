@@ -10,6 +10,14 @@ def audit(m):
         by_role.setdefault(p.role,[]).append(p)
     if not roles['entrance']:
         raise ValueError('No entrance')
+    landmarks = {
+        'stone_farmhouse': {'silo','silo cap'},
+        'rustic_workshop': {'kiln','kiln hood','kiln stack'},
+        'village_inn': {'gallery roof','gallery post'},
+        'forest_lodge': {'portico','log post','portico roof'},
+    }.get(m.kind,set())
+    if landmarks-set(roles):
+        raise ValueError('Missing landmark for '+m.kind)
     boxes = [p.bounds() for p in m.parts]
     if abs(min(box[2][0] for box in boxes)) > 1e-5:
         raise ValueError('Invalid ground pivot')
@@ -47,13 +55,13 @@ def audit(m):
         (l,r),(front,_),(_,top) = door.bounds()
         for p,((a,b),(c,d),(low,high)) in zip(m.parts,boxes):
             if p.role in ('pier','pillar','window','garden shrub','tree','column',
-                          'ticket kiosk','pier foot','spine','guard','wing','porch post'):
+                          'ticket kiosk','pier foot','spine','guard','wing','porch post','gallery post','log post'):
                 if b>l+.01 and a<r-.01 and c<front and d>front-1 and high>.48 and low<top:
                     raise ValueError('Blocked entrance: '+p.role)
     # Test that the main structure is connected to the ground, allowing the
     # small clearances between decorative cladding and its support.
     required = {'slope','stack','canopy','pier','tier','entrance','dome','sawtooth',
-                'airlock','foundation','walls','girder','porch roof','wing','bench'}
+                'airlock','foundation','walls','girder','porch roof','wing','bench'} | landmarks
     pending = {i for i,b in enumerate(boxes) if b[2][0]>.001}
     reached = set(range(len(boxes)))-pending
     while any(m.parts[i].role in required for i in pending):
