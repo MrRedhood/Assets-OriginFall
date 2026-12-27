@@ -107,8 +107,8 @@ def make(index,attempt=0):
   cube('plaster house',(0,0,(h+.55)/2),(w,d,h-.55),plaster)
   for x in (-w/2,w/2):
    for y in (-d/2,d/2):
-    cube('corner timber',(x,y,1.85),(.17,.19,3.0),timber)
-  for z in (.63,2.94):
+    cube('corner timber',(x,y,(h+.55)/2),(.17,.19,h-.55),timber)
+  for z in (.63,h-.12):
    cube('front horizontal timber',(0,-d/2-.10,z),(w+.2,.18,.17),timber)
    cube('rear horizontal timber',(0,d/2+.10,z),(w+.2,.18,.17),timber)
   for x in (-1.5,1.5):
@@ -119,8 +119,9 @@ def make(index,attempt=0):
   rise=design['rise'];half=w/2+.55;angle=math.atan2(rise,half)
   slope=math.hypot(half,rise)
   # Close the triangular gable ends with a solid prism beneath the roof.
-  verts=[(-w/2,-d/2,h),(w/2,-d/2,h),(0,-d/2,h+rise),(-w/2,d/2,h),(w/2,d/2,h),(0,d/2,h+rise)]
-  mesh=bpy.data.meshes.new('gable mesh');mesh.from_pydata(verts,[],[(0,1,2),(5,4,3),(0,3,4,1),(1,4,5,2),(2,5,3,0)]);mesh.update()
+  edge=h+rise*(1-w/(2*half))
+  verts=[(-w/2,-d/2,h),(w/2,-d/2,h),(w/2,-d/2,edge),(0,-d/2,h+rise),(-w/2,-d/2,edge),(-w/2,d/2,h),(w/2,d/2,h),(w/2,d/2,edge),(0,d/2,h+rise),(-w/2,d/2,edge)]
+  mesh=bpy.data.meshes.new('gable mesh');mesh.from_pydata(verts,[],[(0,1,2,3,4),(9,8,7,6,5)]+[(i,i+5,(i+1)%5+5,(i+1)%5) for i in range(5)]);mesh.update()
   gable=bpy.data.objects.new('solid plaster gable',mesh);bpy.context.collection.objects.link(gable);mesh.materials.append(plaster)
   for sign in (-1,1):
    cube('roof structural slope',(sign*half/2,0,h+rise/2),(slope,d+.9,.16),timber,sign*angle)
@@ -206,7 +207,7 @@ def make(index,attempt=0):
    cube('stone steps',(-.75,-d/2-.6-j*.29,.03),(1.55-j*.12,.35,.10),stone)
   for j in range(27):
    x=rng.uniform(-3.25,3.25);y=rng.uniform(-3.65,3.65)
-   if abs(x)<2.6 and abs(y)<3.05:continue
+   if abs(x)<w/2+.4 and abs(y)<d/2+.4:continue
    icosphere('low poly shrub',(x,y,.11),rng.uniform(.19,.37),leaf[j%3])
   for j in range(18):
    x=rng.uniform(-3.3,3.3);y=rng.uniform(-3.7,3.7)
