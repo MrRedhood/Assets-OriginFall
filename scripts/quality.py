@@ -1,67 +1,78 @@
-"""Geometry checks and deterministic runtime simplification for Blender assets."""
-import bpy, math, hashlib
+"""Materialize the procedural parts efficiently, preserving semantic groups for editing."""
+import bpy
+from collections import defaultdict
+from geometry import EMISSION
 from palette_atlas import atlas
-def inspect(objects):
- count=0; digest=hashlib.sha256()
- for o in sorted(objects,key=lambda o:o.name):
-  if o.type!='MESH':continue
-  m=o.data;m.calc_loop_triangles()
-  for v in m.vertices:
-   p=o.matrix_world@v.co
-   if not all(math.isfinite(x) for x in p):raise ValueError('Nonfinite geometry '+o.name)
-   digest.update(str(tuple(round(x,5) for x in p)).encode())
-  for t in m.loop_triangles:
-   if t.area<1e-10:raise ValueError('Degenerate triangle '+o.name)
-   count+=1
- if not count:raise ValueError('Empty mesh')
- return {'triangles':count,'geometry_hash':digest.hexdigest()}
-def consolidate_materials(obj):
- # Merge identical constant-color materials without altering UVs or textures.
- slots=list(obj.data.materials)
- unique=[];keys={};mapping={}
- for i,m in enumerate(slots):
-  key=('identity',m.name) if m else ('empty',)
-  if m and not m.use_nodes:key=('constant',tuple(m.diffuse_color),m.roughness,m.metallic)
-  if key not in keys:keys[key]=len(unique);unique.append(m)
-  mapping[i]=keys[key]
- indices=[mapping.get(p.material_index,0) for p in obj.data.polygons]
- obj.data.materials.clear()
- for m in unique:obj.data.materials.append(m)
- for p,i in zip(obj.data.polygons,indices):p.material_index=i
 
-def export_lods(objects,path):
- # Preserve master geometry; remove tiny decorative components in distant tiers.
- for tier,ratio in [('R0',.65),('R1',.30),('R2',.12)]:
-  copies=[]
-  try:
-   bpy.ops.object.select_all(action='DESELECT')
-   for o in objects:
-    if o.type!='MESH':continue
-    if tier!='R0' and max(o.dimensions)<(.15 if tier=='R1' else .35):continue
-    n=o.copy();n.data=o.data.copy();bpy.context.collection.objects.link(n);copies.append(n)
-    if len(n.data.polygons)>40:
-     bpy.context.view_layer.objects.active=n
-     mod=n.modifiers.new('LOD reduction','DECIMATE');mod.ratio=ratio
-     bpy.ops.object.modifier_apply(modifier=mod.name)
-    n.select_set(True)
-   # Consolidate objects by material-compatible mesh primitives for runtime.
-   bpy.ops.object.select_all(action='DESELECT')
-   for n in copies:n.select_set(True)
-   bpy.context.view_layer.objects.active=copies[0]
-   bpy.ops.object.join()
-   merged=bpy.context.object
-   copies=[merged]
-   if tier in ('R1','R2'):atlas(merged)
-   consolidate_materials(merged)
-   inspect(copies)
-   bpy.ops.object.select_all(action='DESELECT')
-   for n in copies:n.select_set(True)
-   bpy.context.view_layer.objects.active=copies[0]
-   result=bpy.ops.export_scene.gltf(filepath=path+'_'+tier+'.glb',export_format='GLB',use_selection=True)
-   if 'FINISHED' not in result:raise RuntimeError('LOD export failed')
-  finally:
-   for n in copies:
-    if n.name in bpy.data.objects:
-     data=n.data
-     bpy.data.objects.remove(n,do_unlink=True)
-     if data.users==0:bpy.data.meshes.remove(data)
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def material(color, rgb):
+    mat = bpy.data.materials.new(color)
+    mat.diffuse_color = (*rgb,1)
+    mat.use_nodes = True
+    if hasattr(mat, "cycles") and hasattr(mat.cycles, "emission_sampling"):
+        mat.cycles.emission_sampling = "NONE"
+    bs = mat.node_tree.nodes.get('Principled BSDF')
+    bs.inputs['Base Color'].default_value = (*rgb,1)
+    bs.inputs['Roughness'].default_value = .29 if color in ('ocean','blue','light') else .68
+    if color in ('silver','steel','iron','gold'):
+        bs.inputs['Metallic'].default_value = .43
+    if color in EMISSION:
+        bs.inputs['Emission Color'].default_value = (*rgb,1)
+        bs.inputs['Emission Strength'].default_value = 1.38
+    return mat
+
+
+def create(model):
+    reset()
+    groups = defaultdict(list)
+    scale = model.design['scale']
+    for part in model.parts:
+        groups[part.role if model.lod==3 else 'Exterior'].append(part)
+    materials = {}
+    objects = []
+    for role, parts in groups.items():
+        verts, faces, indices, slots = [], [], [], {}
+        for part in parts:
+            start = len(verts)
+            verts.extend(tuple(x*scale for x in v) for v in part.vertices)
+            faces.extend(tuple(i+start for i in face) for face in part.faces)
+            idx = slots.setdefault(part.color,len(slots))
+            indices.extend([idx]*len(part.faces))
+        mesh = bpy.data.meshes.new(role)
+        mesh.from_pydata(verts,[],faces)
+        for color in slots:
+            if color not in materials:
+                materials[color] = material(color,model.colors[color])
+            mesh.materials.append(materials[color])
+        mesh.polygons.foreach_set('material_index',indices)
+        mesh.update()
+        if mesh.validate(verbose=True):
+            raise ValueError('Malformed input mesh '+role)
+        obj = bpy.data.objects.new(role,mesh)
+        bpy.context.collection.objects.link(obj)
+        objects.append(obj)
+        if model.lod==3 and role not in ('dome','meridian','garden shrub','petal','foliage'):
+            modifier = obj.modifiers.new('Edge highlights','BEVEL')
+            shortest = min((mesh.vertices[a].co-mesh.vertices[b].co).length
+                           for a,b in (edge.vertices for edge in mesh.edges))
+            modifier.width = min(scale*.021,shortest*.2)
+            modifier.segments = 2
+            modifier.harden_normals = True
+            modifier.limit_method = 'ANGLE'
+            modifier.angle_limit = .59
+        elif model.lod<3:
+            atlas(obj,model)
+    bpy.context.view_layer.update()
+    return objects
+
+
+def export(path):
+    result = bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',
+        export_apply=True,export_cameras=False,export_lights=False,
+        export_draco_mesh_compression_enable=False)
+    if 'FINISHED' not in result:
+        raise RuntimeError('GLB export failed')

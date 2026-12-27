@@ -1,40 +1,58 @@
-import os,json,glob,struct,sys,re
-root=os.environ.get('ASSET_OUTPUT','generated')
-from design_similarity import signature,similarity
-errors=[]
-designs=[]
-seen={}
-def primary(p):return bool(re.fullmatch(r'building_\d+',os.path.splitext(os.path.basename(p))[0]))
-for path in sorted(filter(primary,glob.glob(root+'/*.glb'))):
- name=os.path.splitext(os.path.basename(path))[0]
- data=open(path,'rb').read()
- meta_path=os.path.join(root,name+'.json')
- png_path=os.path.join(root,name+'.png')
- if not os.path.isfile(png_path) or open(png_path,'rb').read(8)!=bytes.fromhex('89504e470d0a1a0a'):errors.append(name+': missing or invalid PNG preview')
- if len(data)<20 or data[:4]!=b'glTF' or struct.unpack_from('<I',data,4)[0]!=2 or struct.unpack_from('<I',data,8)[0]!=len(data):errors.append(name+': invalid GLB')
- if len(data)>8_000_000:errors.append(name+': exceeds 8 MB budget')
- if not os.path.exists(meta_path):errors.append(name+': missing metadata');continue
- meta=json.load(open(meta_path))
- if meta.get('triangles',10**9)>12000:errors.append(name+': triangle budget exceeded')
- plan=meta.get('architecture_plan')
- if plan and all(k in plan for k in ('width','depth','height')):
-  sig=signature(plan)
-  nearest=sorted(((similarity(sig,s),n) for n,s in designs),reverse=True)[:3]
-  meta['design_similarity']=[{'id':n,'score':round(score,4)} for score,n in nearest]
-  meta['design_review_required']=any(score>=.95 for score,n in nearest)
-  designs.append((name,sig))
- fingerprint=meta.get('geometry_qa',{}).get('geometry_hash')
- if fingerprint:
-  if fingerprint in seen:errors.append(name+': duplicate geometry '+seen[fingerprint])
-  seen[fingerprint]=name
-  for tier in ('R0','R1','R2'):
-   lod=os.path.join(root,name+'_'+tier+'.glb')
-   if not os.path.isfile(lod):errors.append(name+': missing '+tier);continue
-   raw=open(lod,'rb').read()
-   if len(raw)<20 or raw[:4]!=b'glTF' or struct.unpack_from('<II',raw,4)!=(2,len(raw)):errors.append(name+': invalid '+tier)
- if not any(e.startswith(name+':') for e in errors):
-  meta['status']='validated'
-  with open(meta_path,'w') as f:json.dump(meta,f,indent=2)
-if not glob.glob(root+'/*.glb'):errors.append('No assets generated')
-if errors:print('\n'.join(errors));sys.exit(1)
-print('All generated GLBs validated')
+"""Re-open each exported file without Blender. Never promote an asset to approved."""
+from pathlib import Path
+import json
+import os
+import re
+import struct
+import zlib
+from glb import LIMITS, check, inspect_glb
+
+
+def png(path):
+    raw = path.read_bytes()
+    check(raw.startswith(b'\x89PNG\r\n\x1a\n'),'Invalid PNG '+path.name)
+    offset = 8
+    chunks = []
+    while offset<len(raw):
+        n,kind = struct.unpack_from('>I4s',raw,offset)
+        end = offset+8+n
+        check(zlib.crc32(raw[offset+4:end])==struct.unpack_from('>I',raw,end)[0],
+              'Damaged preview '+path.name)
+        chunks.append(kind)
+        offset = end+4
+    check(chunks and chunks[0]==b'IHDR' and chunks[-1]==b'IEND' and b'IDAT' in chunks,
+          'Incomplete PNG '+path.name)
+
+
+def validate(root,expected=None):
+    ids = {f.stem for f in root.glob('building_*.json')}
+    bases = {f.stem for f in root.glob('building_*.glb') if re.fullmatch(r'building_\d+',f.stem)}
+    check(ids and ids==bases,'Missing master or metadata')
+    if expected is not None:
+        check(len(ids)==int(expected),'Incomplete batch')
+    seen = set()
+    outputs = set()
+    for name in sorted(ids):
+        meta = json.loads((root/(name+'.json')).read_text())
+        check(meta['id']==name and meta['status']=='needs_visual_review','Bad design card')
+        previous = float('inf')
+        for tier in LIMITS:
+            file = root/(name+('' if tier=='master' else '_'+tier)+'.glb')
+            outputs.add(file)
+            report = inspect_glb(file,tier)
+            check(report==meta['exports'][tier],'Export mismatch '+file.name)
+            if tier=='master':
+                check(report['triangles']==meta['triangles'],'Incorrect triangle count')
+                check(report['geometry_hash'] not in seen,'Duplicate master')
+                seen.add(report['geometry_hash'])
+            check(report['triangles']<previous,'LOD failed to simplify')
+            previous = report['triangles']
+        check((root/(name+'.blend')).stat().st_size>1024,'Missing editable source')
+        for suffix in ('','_front','_rear','_top','_R3'):
+            png(root/(name+suffix+'.png'))
+        print(name, meta['style'], [meta['exports'][tier]['triangles'] for tier in LIMITS])
+    check(set(root.glob('*.glb'))==outputs,'Unexpected GLB in review batch')
+
+
+if __name__=='__main__':
+    validate(Path(os.getenv('ASSET_OUTPUT','review')),os.getenv('ASSET_COUNT'))

@@ -1,11 +1,60 @@
 # OriginFall Asset Factory
-Automated headless Blender asset-generation pipeline, running on GitHub Actions every six hours or manually.
 
-## Operation
-The workflow installs Blender on an ephemeral Ubuntu runner, creates a small deterministic batch of prototype low-poly buildings, validates GLB headers, file sizes and triangle budgets, and commits the results to `generated/`. Each run resumes from the highest committed building index. GitHub Actions jobs are finite; scheduling creates new batches rather than keeping a single runner alive.
+Create a separate, editable Blender building for each seed. The factory supports 16 exterior styles. A deterministic planner selects the architecture from the building's purpose, era and climate. The models are for visual review. Production data and the private game catalog stay outside this project.
 
-## Destination synchronization
-To enable transfer to `MrRedhood/OriginFall`, add repository secret `ORIGINFALL_TRANSFER_TOKEN` with **Contents: Read and write** access to that destination repository. Without the secret, files remain safely in this repository. Keep this credential secret; never commit it. Destination branch is `main`.
+## Generate and preview
 
-## Caveats
-Generated buildings are **procedural prototypes**, not copies of Dot's art direction. Visual matching requires reference assets. Validation checks basic GLB integrity and budgets, not full in-engine compatibility. Scheduled GitHub Actions can be delayed or disabled after inactivity; billing and runner quotas apply. Never interpret a completed workflow as proof of Android gameplay performance.
+Open [Autonomous Blender Asset Factory](https://github.com/MrRedhood/Assets-OriginFall/actions/workflows/asset-factory.yml), choose **Run workflow**, then select a building, size and shape. Leave the era filter on **auto** for a named style. Use one building for a quick preview. When the run finishes, open its summary and download **PNG-previews**. Unzip it and open the unsuffixed PNG for the main view. The other views show the front, back and roof.
+
+**Blender-and-GLB** contains individual models and reports. No game files or catalog records are written. On pushes that change the generator, tests or workflow, CI checks all 16 styles with draft previews. Previous files in `generated/` are historical experiments, including the original flat station. The current workflow writes to a fresh `review/` directory and uploads artifacts. Artifacts on this public project must contain only public test designs.
+
+| Setting | Effect |
+| --- | --- |
+| Style | Pick a profile below or rotate automatically with the start index |
+| Shape | Classic, compact, wide, deep or automatic rotation |
+| Size | Small 0.75×, standard 1×, large 1.35× or monumental 1.8× |
+| Scale | Additional uniform multiplier from 0.5 to 2, including doors and windows |
+| Start | First nonnegative index. Repeat the same options and index to reproduce the design |
+| Batch size | 1 to 20 independent buildings |
+| Preview | Draft 384 px, high 1024 px, ultra 1536 px. Geometry is independent of sampling quality |
+
+| Family | Styles |
+| --- | --- |
+| Traditional | `timber_cottage`, `stone_farmhouse`, `merchant_house`, `alpine_chalet`, `rustic_workshop`, `village_inn`, `coastal_cottage`, `forest_lodge` |
+| Modern | `modern_apartment`, `modern_hospital`, `modern_factory`, `modern_office` |
+| Future | `future_arcology`, `future_research`, `future_habitat`, `future_transit` |
+
+Tiled buildings use pitched roof coordinates, ridge caps, timber braces, chimney courses and planted windows. Variants can add shed dormers. Commercial and industrial structures use different façade modules, loading bays and roof profiles. Future buildings use terraced gardens, ribbed hemispheres or vaulted stations with trusses, wayfinding and platform furniture. This is a constrained procedural generator. Arbitrary floor plans and interiors are outside these profiles.
+
+## Use the outputs
+
+| File | Intended use |
+| --- | --- |
+| `.blend` | Editable master grouped by architectural part, with live bevel modifiers |
+| `.glb` | Detailed display mesh, up to 200,000 triangles |
+| `_R0.glb`, `_R1.glb`, `_R2.glb` | Near, medium and distant meshes with limits of 2,500, 800 and 250 triangles respectively |
+| `.png`, `_front.png`, `_rear.png`, `_top.png` | Transparent Cycles renders of the master |
+| `_R3.png` | 128 px icon |
+| `.json` | Design, seed, Blender version, part counts, actual exported geometry and preview checks |
+
+Use one detail level at a time. The models share a ground pivot. Runtime meshes use a color atlas and up to one extra emissive material. Near gable roofs use procedural normal and occlusion maps for the shingles. The master keeps physical tiles. Camera and studio lights are added only after export.
+
+## Local generation
+
+Use Blender 4.x with Cycles, glTF export and NumPy, plus Python 3 with NumPy for validation. From the repository root run
+
+```sh
+python3 -m unittest discover -s tests -v
+export ASSET_OUTPUT=review ASSET_START=15 ASSET_COUNT=1
+BUILDING_TYPE=future_transit BUILDING_SHAPE=classic BUILDING_SIZE=standard \
+  blender --background --factory-startup --python-exit-code 1 --python scripts/generate.py
+python3 scripts/validate.py
+```
+
+Use a new folder or new indices for another run. The validator checks the entire folder, so unset `ASSET_COUNT` when reviewing multiple batches together. Local options also include `BUILDING_ERA`, `BUILDING_FUNCTION`, `BUILDING_CLIMATE`, `BUILDING_SCALE`, `PREVIEW_SIZE` and `PREVIEW_SAMPLES`. Running `scripts/backfill_previews.py` through Blender restores missing hero images from masters.
+
+## Quality checks
+
+The generator checks structural bounds, roof shape, entrances and ground contact. It retries rejected designs with new parameters up to twice. A design similarity score screens batches. Independent validation reads GLB buffers and checks indices, triangle areas, finite coordinates, runtime UVs, materials, hashes, file sizes and decreasing triangle counts. CI loads each scene through Godot's glTF importer.
+
+Every result retains `needs_visual_review`. Inspect the previews and the actual runtime meshes before use. Bounds checks cannot detect every collision. Godot headless imports do not measure frame rate, memory use or appearance on a physical Android device.

@@ -1,76 +1,124 @@
 name: Autonomous Blender Asset Factory
 on:
+  push:
+    branches: [main]
+    paths: ['scripts/**', 'tests/**', '.github/workflows/asset-factory.yml']
   workflow_dispatch:
     inputs:
-      batch_size:
-        description: Assets per run (1-20)
-        required: false
-        default: '5'
+      building_type:
+        description: Style or automatic rotation
+        type: choice
+        default: auto
+        options:
+          - auto
+          - timber_cottage
+          - stone_farmhouse
+          - merchant_house
+          - alpine_chalet
+          - rustic_workshop
+          - village_inn
+          - coastal_cottage
+          - forest_lodge
+          - modern_apartment
+          - modern_hospital
+          - modern_factory
+          - modern_office
+          - future_arcology
+          - future_research
+          - future_habitat
+          - future_transit
+      era:
+        description: Era filter (must match any selected style)
+        type: choice
+        default: auto
+        options: [auto, medieval, modern, future]
+      size:
+        description: Overall size
+        type: choice
+        default: standard
+        options: [small, standard, large, monumental]
+      shape:
+        description: Footprint proportions
+        type: choice
+        default: auto
+        options: [auto, classic, compact, wide, deep]
+      scale:
+        description: Additional uniform scale (0.5 to 2)
         type: string
+        default: '1'
+      start:
+        description: First building number (changes the deterministic seed)
+        type: string
+        default: '0'
+      batch_size:
+        description: Buildings to generate (1 to 20)
+        type: string
+        default: '5'
+      quality:
+        description: Preview quality (mesh detail stays the same)
+        type: choice
+        default: high
+        options: [high, ultra, draft]
+
 permissions:
-  contents: write
-concurrency:
-  group: asset-factory-main
-  cancel-in-progress: false
+  contents: read
 jobs:
   generate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
-      LIBGL_ALWAYS_SOFTWARE: '1'
-      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
-      EGL_PLATFORM: surfaceless
+      ASSET_OUTPUT: review
+      ASSET_START: ${{ inputs.start || '0' }}
+      ASSET_COUNT: ${{ inputs.batch_size || '16' }}
+      BUILDING_TYPE: ${{ inputs.building_type != 'auto' && inputs.building_type || '' }}
+      BUILDING_ERA: ${{ inputs.era != 'auto' && inputs.era || '' }}
+      BUILDING_SIZE: ${{ inputs.size || 'standard' }}
+      BUILDING_SHAPE: ${{ inputs.shape || 'auto' }}
+      BUILDING_SCALE: ${{ inputs.scale || '1' }}
+      PREVIEW_SIZE: ${{ inputs.quality == 'ultra' && '1536' || inputs.quality == 'high' && '1024' || '384' }}
+      PREVIEW_SAMPLES: ${{ inputs.quality == 'ultra' && '96' || inputs.quality == 'high' && '48' || '6' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
-      - name: Install Blender
+          persist-credentials: false
+      - name: Install Blender with CPU rendering
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy libegl1 libgl1-mesa-dri libgl1 libopengl0 libgbm1 xvfb mesa-utils
-          blender --background --factory-startup --python-expr "import numpy; print('NumPy:',numpy.__version__)"
-          blender --background --factory-startup --python-expr "import bpy; print('Blender:',bpy.app.version_string)"
-      - name: Determine next batch
-        id: batch
-        env:
-          REQUESTED: ${{ github.event.inputs.batch_size || '5' }}
-        run: |
-          python3 - <<'PY'
-          import glob,os
-          files=glob.glob('generated/building_*.json')
-          nums=[int(os.path.basename(f)[9:14]) for f in files]
-          start=max(nums,default=-1)+1
-          count=min(20,max(1,int(os.environ['REQUESTED'])))
-          with open(os.environ['GITHUB_ENV'],'a') as f:
-              f.write(f'ASSET_START={start}\nASSET_COUNT={count}\nASSET_OUTPUT=generated\n')
-          PY
-      - name: Generate GLB assets
-        run: |
-          xvfb-run -a blender --background --factory-startup --python-exit-code 1 --python scripts/generate.py
-          test "$(find generated -maxdepth 1 -name '*.glb' | wc -l)" -ge "$ASSET_COUNT"
-      - name: Render previews for existing assets
-        run: |
-          xvfb-run -a blender --background --factory-startup --python-exit-code 1 --python scripts/backfill_previews.py
-          python3 - <<'PY'
-          import glob,os,sys
-          missing=[p for p in glob.glob('generated/building_*.glb') if not p.endswith(('_R0.glb','_R1.glb','_R2.glb')) and not os.path.isfile(os.path.splitext(p)[0]+'.png')]
-          if missing:
-              sys.exit('Missing PNG previews: '+', '.join(missing))
-          PY
-      - name: Validate generated assets
+          sudo apt-get install -y blender python3-numpy libegl1 libgl1-mesa-dri libgl1 libopengl0 libgbm1
+          blender --background --factory-startup --python-exit-code 1 --python-expr "import bpy, numpy; print(bpy.app.version_string, numpy.__version__)"
+      - name: Test architecture rules
+        run: python3 -m unittest discover -s tests -v
+      - name: Generate editable models and review images
+        run: blender --background --factory-startup --python-exit-code 1 --python scripts/generate.py
+      - name: Verify every GLB and PNG
         run: python3 scripts/validate.py
-      - name: Validate GLB scenes in Godot
+      - name: Load exported scenes in Godot
         run: |
           curl --fail --location --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
           unzip -o /tmp/godot.zip -d /tmp/godot
-          mkdir -p /tmp/asset-smoke
+          mkdir -p /tmp/asset-smoke/generated
           printf 'config_version=5\n[application]\nconfig/name="Asset Smoke Test"\n' > /tmp/asset-smoke/project.godot
           cp scripts/godot_validate.gd /tmp/asset-smoke/
-          cp -r generated /tmp/asset-smoke/
-          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --path /tmp/asset-smoke --script godot_validate.gd
-      - name: Commit experimental assets (not production approved)
+          cp review/*.glb /tmp/asset-smoke/generated/
+          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --rendering-method gl_compatibility --path /tmp/asset-smoke --script godot_validate.gd
+      - name: Upload PNGs for review
+        id: previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: PNG-previews
+          path: review/*.png
+          if-no-files-found: error
+      - name: Upload separate building files
+        id: models
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blender-and-GLB
+          path: |
+            review/*.blend
+            review/*.glb
+            review/*.json
+          if-no-files-found: error
+      - name: Show downloads
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add generated/
-          git diff --cached --quiet || (git commit -m "assets: generate validated Blender batch" && git push origin HEAD:main)
+          echo "### Review this batch" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download PNG previews](${{ steps.previews.outputs.artifact-url }}) · [Download models and reports](${{ steps.models.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
