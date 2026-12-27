@@ -14,6 +14,20 @@ def inspect(objects):
    count+=1
  if not count:raise ValueError('Empty mesh')
  return {'triangles':count,'geometry_hash':digest.hexdigest()}
+def consolidate_materials(obj):
+ # Merge identical constant-color materials without altering UVs or textures.
+ slots=list(obj.data.materials)
+ unique=[];keys={};mapping={}
+ for i,m in enumerate(slots):
+  key=('identity',m.name) if m else ('empty',)
+  if m and not m.use_nodes:key=('constant',tuple(m.diffuse_color),m.roughness,m.metallic)
+  if key not in keys:keys[key]=len(unique);unique.append(m)
+  mapping[i]=keys[key]
+ indices=[mapping.get(p.material_index,0) for p in obj.data.polygons]
+ obj.data.materials.clear()
+ for m in unique:obj.data.materials.append(m)
+ for p,i in zip(obj.data.polygons,indices):p.material_index=i
+
 def export_lods(objects,path):
  # Preserve master geometry; remove tiny decorative components in distant tiers.
  for tier,ratio in [('R0',.65),('R1',.30),('R2',.12)]:
@@ -36,6 +50,7 @@ def export_lods(objects,path):
    bpy.ops.object.join()
    merged=bpy.context.object
    copies=[merged]
+   consolidate_materials(merged)
    inspect(copies)
    bpy.ops.object.select_all(action='DESELECT')
    for n in copies:n.select_set(True)
