@@ -1,6 +1,6 @@
 """Optional private, source-pinned parts lists for individual exterior drafts."""
 from math import isfinite
-from geometry import Model
+from geometry import Model, COLORS
 
 SHAPES = {'box':6,'beam':7,'drum':6}
 
@@ -20,16 +20,18 @@ def apply_recipe(card,recipe):
             raise ValueError('Part must be an object')
         kind=part['shape']
         color=part['color']
-        if not isinstance(color,str) or not color.strip():
+        if not isinstance(color,str) or color not in COLORS:
             raise ValueError('Invalid material name')
         v=part['values']
         if not isinstance(part.get('role'),str) or not part['role'].strip() or not isinstance(v,list) or len(v)!=SHAPES[kind] or not all(
                 type(x) in (float,int) and isfinite(x) and abs(x)<=500 for x in v):
             raise ValueError('Invalid part')
-        if part['level'] not in (0,1,2,3):
+        if type(part['level']) is not int or part['level'] not in (0,1,2,3):
             raise ValueError('Invalid level')
         if min(v[6:] if kind=='beam' else v[3:])<=0:
             raise ValueError('Invalid dimensions')
+        if kind=='beam' and sum((a-b)**2 for a,b in zip(v[:3],v[3:6]))<1e-12:
+            raise ValueError('Collapsed beam')
     return dict(card,action='draft',family='recipe',recipe=parts)
 
 
