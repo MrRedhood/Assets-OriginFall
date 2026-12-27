@@ -1,0 +1,47 @@
+{
+  "id": "building_00015",
+  "type": "building",
+  "triangles": 144,
+  "format": "glb",
+  "status": "validated",
+  "style": "future_transit",
+  "quality_tier": "high_detail_mobile",
+  "variation_seed": 91015,
+  "architecture_plan": {
+    "era": "future",
+    "archetype": "future_transit",
+    "function": "transport",
+    "climate": "urban",
+    "construction": "composite",
+    "roof_type": "arched",
+    "width": 24.513776727564238,
+    "depth": 12.098278425183501,
+    "height": 5,
+    "rise": 4,
+    "seed": 91015
+  },
+  "geometry_qa": {
+    "triangles": 144,
+    "geometry_hash": "254ef319a06b9962b04019e1e6832c32665718bbf0f38f59f51ff558b9e7b4f2",
+    "structural": {
+      "method": "AABB connectivity, not engineering simulation",
+      "unsupported_candidates": [],
+      "mesh_count": 12
+    },
+    "intersections": {
+      "surface_intersection_count": 0,
+      "examples": [],
+      "intentional_contacts_possible": true
+    }
+  },
+  "reference": "user-provided cottage image",
+  "preview": "building_00015.png",
+  "visual_qa": {
+    "coverage": 0.20034620496961805,
+    "luminance": 0.39334768908089524,
+    "contrast": 0.26508732851114847,
+    "review": "numerical_only"
+  },
+  "design_similarity": [],
+  "design_review_required": false
+}
