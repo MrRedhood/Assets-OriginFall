@@ -29,6 +29,13 @@ def export_lods(objects,path):
      mod=n.modifiers.new('LOD reduction','DECIMATE');mod.ratio=ratio
      bpy.ops.object.modifier_apply(modifier=mod.name)
     n.select_set(True)
+   # Consolidate objects by material-compatible mesh primitives for runtime.
+   bpy.ops.object.select_all(action='DESELECT')
+   for n in copies:n.select_set(True)
+   bpy.context.view_layer.objects.active=copies[0]
+   bpy.ops.object.join()
+   merged=bpy.context.object
+   copies=[merged]
    inspect(copies)
    bpy.ops.object.select_all(action='DESELECT')
    for n in copies:n.select_set(True)
@@ -36,4 +43,8 @@ def export_lods(objects,path):
    result=bpy.ops.export_scene.gltf(filepath=path+'_'+tier+'.glb',export_format='GLB',use_selection=True)
    if 'FINISHED' not in result:raise RuntimeError('LOD export failed')
   finally:
-   for n in copies:bpy.data.objects.remove(n,do_unlink=True)
+   for n in copies:
+    if n.name in bpy.data.objects:
+     data=n.data
+     bpy.data.objects.remove(n,do_unlink=True)
+     if data.users==0:bpy.data.meshes.remove(data)
