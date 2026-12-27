@@ -5,6 +5,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from architecture import plan
 from advanced_architecture import build
 from quality import inspect, export_lods
+from visual_quality import evaluate
 OUT=os.environ.get("ASSET_OUTPUT","generated")
 START=int(os.environ.get("ASSET_START","0"))
 COUNT=int(os.environ.get("ASSET_COUNT","5"))
@@ -48,6 +49,7 @@ def preview(asset):
  scene.render.image_settings.color_mode='RGBA'
  scene.view_settings.view_transform='AgX'
  scene.view_settings.look='None'
+ scene.view_settings.exposure=0
  meshes=[o for o in scene.objects if o.type=='MESH']
  points=[o.matrix_world @ Vector(v) for o in meshes for v in o.bound_box]
  center=sum(points,Vector())/len(points)
@@ -233,6 +235,18 @@ def make(index):
  with open(os.path.join(OUT,asset+'.json'),'w') as f:
   json.dump({'id':asset,'type':'building','triangles':tris,'format':'glb','status':'generated','style':archetype,'quality_tier':'high_detail_mobile','variation_seed':91000+index,'architecture_plan':design,'geometry_qa':qa,'reference':'user-provided cottage image','preview':asset+'.png'},f,indent=2)
  preview(asset)
+ try:
+  visual=evaluate(os.path.join(OUT,asset+'.png'))
+ except ValueError:
+  scene=bpy.context.scene
+  scene.camera.data.ortho_scale*=1.15
+  scene.view_settings.exposure+=.4
+  bpy.ops.render.render(write_still=True)
+  visual=evaluate(os.path.join(OUT,asset+'.png'))
+ meta_path=os.path.join(OUT,asset+'.json')
+ with open(meta_path) as f:meta=json.load(f)
+ meta['visual_qa']=visual
+ with open(meta_path,'w') as f:json.dump(meta,f,indent=2)
  export_lods([o for o in bpy.context.scene.objects if o.type=='MESH'],os.path.join(OUT,asset))
  print('GENERATED',asset,tris,os.path.getsize(path))
 
